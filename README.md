@@ -4,6 +4,19 @@
 
 Reviewd for Cloudron brings AI-assisted code review to self-managed GitLab. It packages [Reviewd](https://github.com/simion/reviewd) and the OpenAI Codex CLI as a Cloudron app: choose the projects to review, request a review or enable monitoring, and receive a summary and optional inline findings on the merge request.
 
+## Install from Cloudron
+
+1. In the Cloudron dashboard, open **Add custom app** and choose **Community app**.
+2. Paste the Reviewd catalog URL and continue to the installation dialog.
+
+   ```text
+   https://raw.githubusercontent.com/jbjardine/reviewd-cloudron/main/CloudronVersions.json
+   ```
+
+3. Choose the app's address and access settings, then install Reviewd. Open the app and sign in with a Cloudron administrator or app operator account.
+
+Cloudron uses the catalog's embedded manifest and picks up new package versions from the same URL. Updates follow the app's update policy. [Cloudron Community App installation](https://docs.cloudron.io/apps/#community-app) · [Reviewd releases](https://github.com/jbjardine/reviewd-cloudron/releases)
+
 ![Reviewd dashboard showing synthetic review activity](docs/images/reviewd-dashboard.png)
 
 The web console is available in English and French. It manages GitLab access, Codex credentials, projects and review activity. Reviewd does not automatically approve or merge merge requests, or push code.
@@ -23,30 +36,6 @@ The first monitoring scan establishes a baseline of open merge requests; it does
 - A self-managed GitLab instance accessible over HTTPS, and a group or project access token with the `api` scope and Reporter role on the selected projects. The bot must be able to post merge request comments.
 - A ChatGPT account eligible for Codex, or an OpenAI API key configured explicitly. API usage is billed separately from a ChatGPT subscription. Fallback to the API is off by default.
 - Cloudron administrator access to install the app, followed by a Cloudron administrator or app operator account to use the console.
-
-## Install on Cloudron
-
-This repository contains a Cloudron custom app. You can install the source with [FastPack Deploy v2.2.0](https://github.com/jbjardine/fastpack-cloudron/releases/tag/v2.2.0), or use a qualification catalog and registry to which you have been granted access. The historical qualification catalog contains public metadata. Its GHCR images require private access, and anonymous installation has not been demonstrated.
-
-To install from source, follow these steps.
-
-1. Clone this repository or obtain a reviewed source snapshot, and select the validated revision you intend to install.
-
-   ```sh
-   git clone https://github.com/jbjardine/reviewd-cloudron.git
-   cd reviewd-cloudron
-   ```
-
-2. Download the FastPack Deploy binary for your computer and run it from the repository root. The [FastPack CLI guide](https://github.com/jbjardine/fastpack-cloudron/tree/main/deploy-cli#readme) lists the platform-specific filenames. For example, on Linux x86-64, replace the path below with your own.
-
-   ```sh
-   /path/to/fastpack-deploy-linux-amd64
-   ```
-
-3. Follow the wizard to select the Cloudron server, sign in and choose the app's address. FastPack uses `FastpackSource.json` to package the declared source files. Cloudron builds and installs the app.
-4. Open the app's HTTPS address and sign in with a Cloudron administrator or app operator account. Keep Cloudron authentication enabled.
-
-For an update, backup or restore, follow the [operations guide](docs/OPERATIONS.md). A restore stops automatic collection and requires an operator to check pending publications before resuming.
 
 ## Start your first review
 

@@ -8,7 +8,7 @@ from email.utils import format_datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
-IMAGE = r"ghcr\.io/jbjardine/reviewd-cloudron@sha256:[0-9a-f]{64}"
+IMAGE = r"ghcr\.io/jbjardine/reviewd-cloudron(?:-public)?@sha256:[0-9a-f]{64}"
 VERSION = r"[0-9]+\.[0-9]+\.[0-9]+-[0-9]+"
 APP_ID = "io.github.jbjardine.reviewd-cloudron"
 

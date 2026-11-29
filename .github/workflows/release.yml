@@ -31,7 +31,7 @@ jobs:
       contents: write
       packages: write
     env:
-      IMAGE: ghcr.io/jbjardine/reviewd-cloudron
+      IMAGE: ghcr.io/jbjardine/reviewd-cloudron-public
       IMAGE_ID: ${{ needs.candidate.outputs.image_id }}
       IMAGE_SHA256: ${{ needs.candidate.outputs.image_sha256 }}
     steps:
@@ -94,7 +94,7 @@ jobs:
           cp CloudronManifest.json icon.png "$release/"
           cd "$release"
           sha256sum CloudronManifest.json icon.png receipt.json sbom.cdx.json vulnerabilities.json > SHA256SUMS
-      - name: Record the private candidate and validation evidence
+      - name: Record the candidate and validation evidence
         if: steps.candidate.outputs.published != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
