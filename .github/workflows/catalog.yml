@@ -1,4 +1,4 @@
-name: Publish Reviewd qualification catalog
+name: Publish the Reviewd community catalog
 
 on:
   workflow_dispatch:
@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 8
     outputs:
       version: ${{ steps.candidate.outputs.version }}
+      tag: ${{ steps.candidate.outputs.tag }}
       state: ${{ steps.candidate.outputs.state }}
       artifact: ${{ steps.handoff.outputs.artifact-id }}
     steps:
@@ -91,102 +92,34 @@ jobs:
             '.path == ".github/workflows/release.yml" and .head_sha == $sha and .conclusion == "success" and
              .head_branch == "main" and .head_repository.full_name == $repository and
              (.event == "push" or .event == "workflow_dispatch")'
+          image=$(jq -er '.image' receipt.json)
+          config=$(jq -er '.config' receipt.json)
+          [[ "$image" =~ ^ghcr[.]io/jbjardine/reviewd-cloudron-public@sha256:[0-9a-f]{64}$ &&
+             "$config" =~ ^sha256:[0-9a-f]{64}$ ]]
           jq -e --arg version "$candidate_version" '.version == $version' receipt.json
+
+          # Check the published registry using an empty Docker credential store.
+          anonymous=$(mktemp -d "$RUNNER_TEMP/reviewd-registry.XXXXXX")
+          printf '{"auths":{}}\n' > "$anonymous/config.json"
+          docker --config "$anonymous" pull "$image"
+          test "$(docker --config "$anonymous" image inspect --format '{{.Id}}' "$image")" = "$config"
+
           echo "version=$candidate_version" >> "$GITHUB_OUTPUT"
           echo "state=$STATE" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-        with:
-          repository: jbjardine/reviewd-cloudron-catalog
-          ref: main
-          path: legacy-catalog
-          persist-credentials: false
-      - name: Prepare legacy catalog without publication credentials
-        env:
-          VERSION: ${{ steps.candidate.outputs.version }}
-          PUBLISH_STATE: ${{ steps.candidate.outputs.state }}
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
-          cd legacy-catalog
-          test ! -L CloudronVersions.json && test ! -L icons && test ! -L "icons/$VERSION.png"
-          mkdir -p icons "$RUNNER_TEMP/catalog-handoff/candidate"
-          cp CloudronVersions.json "$RUNNER_TEMP/catalog-handoff/legacy-before.json"
-          if [ -e "icons/$VERSION.png" ]; then
-            cmp "icons/$VERSION.png" "$RUNNER_TEMP/candidate/icon.png"
-          else
-            cp "$RUNNER_TEMP/candidate/icon.png" "icons/$VERSION.png"
-          fi
-          if [ "$GITHUB_EVENT_NAME" = workflow_run ] && ! jq -e --arg version "$VERSION" '.versions | has($version)' CloudronVersions.json; then
-            python3 ../scripts/catalog.py CloudronVersions.json "$RUNNER_TEMP/candidate" \
-              --base-url https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main --state testing
-          fi
-          python3 ../scripts/catalog.py CloudronVersions.json "$RUNNER_TEMP/candidate" \
-            --base-url https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main --state "$PUBLISH_STATE"
-          cp CloudronVersions.json "$RUNNER_TEMP/catalog-handoff/legacy-after.json"
-          cp "$RUNNER_TEMP/candidate/CloudronManifest.json" "$RUNNER_TEMP/candidate/receipt.json" \
-            "$RUNNER_TEMP/candidate/icon.png" "$RUNNER_TEMP/catalog-handoff/candidate/"
+          echo "tag=$CANDIDATE" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         id: handoff
         with:
           name: catalog-handoff-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/catalog-handoff/
+          path: |
+            ${{ runner.temp }}/candidate/CloudronManifest.json
+            ${{ runner.temp }}/candidate/receipt.json
+            ${{ runner.temp }}/candidate/icon.png
           if-no-files-found: error
           retention-days: 1
 
-  legacy:
-    needs: prepare
-    environment: reviewd-catalog
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-        with:
-          repository: jbjardine/reviewd-cloudron-catalog
-          ssh-key: ${{ secrets.REVIEWD_CATALOG_KEY }}
-          ref: main
-          path: legacy-writer
-      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
-        with:
-          artifact-ids: ${{ needs.prepare.outputs.artifact }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/catalog-handoff
-      - name: Publish the legacy catalog and fixed artwork
-        env:
-          VERSION: ${{ needs.prepare.outputs.version }}
-          PUBLISH_STATE: ${{ needs.prepare.outputs.state }}
-        run: |
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
-          cd legacy-writer
-          test ! -L CloudronVersions.json && test ! -L icons && test ! -L "icons/$VERSION.png"
-          if cmp -s CloudronVersions.json "$RUNNER_TEMP/catalog-handoff/legacy-after.json" &&
-             test -f "icons/$VERSION.png"; then
-            cmp "icons/$VERSION.png" "$RUNNER_TEMP/catalog-handoff/candidate/icon.png"
-            exit 0
-          fi
-          cmp CloudronVersions.json "$RUNNER_TEMP/catalog-handoff/legacy-before.json"
-          mkdir -p icons
-          if [ -e "icons/$VERSION.png" ]; then
-            cmp "icons/$VERSION.png" "$RUNNER_TEMP/catalog-handoff/candidate/icon.png"
-          else
-            cp "$RUNNER_TEMP/catalog-handoff/candidate/icon.png" "icons/$VERSION.png"
-          fi
-          cp "$RUNNER_TEMP/catalog-handoff/legacy-after.json" CloudronVersions.json
-          git add -- CloudronVersions.json "icons/$VERSION.png"
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Publish Reviewd $VERSION as $PUBLISH_STATE"
-          git push origin HEAD:main
-
   main-catalog:
-    needs: [prepare, legacy]
-    if: >-
-      needs.legacy.result == 'success' && vars.REVIEWD_MAIN_CATALOG == 'enabled' &&
-      github.repository == 'jbjardine/reviewd-cloudron' && github.ref == 'refs/heads/main' &&
-      (github.event.repository.private || vars.REVIEWD_PUBLIC_RELEASE == 'enabled') &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'workflow_run' && vars.REVIEWD_AUTOCATALOG == 'enabled' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_branch == 'main' &&
-        github.event.workflow_run.head_repository.full_name == github.repository))
+    needs: prepare
     environment: reviewd-catalog
     permissions:
       contents: write
@@ -199,50 +132,48 @@ jobs:
           ref: main
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
-        with:
-          repository: jbjardine/reviewd-cloudron-catalog
-          ref: main
-          path: legacy-current
-          persist-credentials: false
       - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           artifact-ids: ${{ needs.prepare.outputs.artifact }}
           merge-multiple: true
           path: ${{ runner.temp }}/catalog-handoff
-      - name: Prepare the main catalog for publication
+      - name: Prepare the catalog and versioned icon
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
           PUBLISH_STATE: ${{ needs.prepare.outputs.state }}
         run: |
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
           git merge-base --is-ancestor "$GITHUB_SHA" HEAD
-          test ! -L legacy-current/CloudronVersions.json
-          cmp legacy-current/CloudronVersions.json "$RUNNER_TEMP/catalog-handoff/legacy-after.json"
-          source=$(jq -er '.source' "$RUNNER_TEMP/catalog-handoff/candidate/receipt.json")
+          bundle="$RUNNER_TEMP/catalog-handoff"
+          source=$(jq -er '.source' "$bundle/receipt.json")
           [[ "$source" =~ ^[0-9a-f]{40}$ ]]
           git merge-base --is-ancestor "$source" HEAD
           test ! -L CloudronVersions.json && test ! -L icons && test ! -L "icons/$VERSION.png"
           mkdir -p icons
           if [ -e "icons/$VERSION.png" ]; then
-            cmp "icons/$VERSION.png" "$RUNNER_TEMP/catalog-handoff/candidate/icon.png"
+            cmp "icons/$VERSION.png" "$bundle/icon.png"
           else
-            cp "$RUNNER_TEMP/catalog-handoff/candidate/icon.png" "icons/$VERSION.png"
+            cp "$bundle/icon.png" "icons/$VERSION.png"
           fi
-          python3 scripts/catalog.py CloudronVersions.json "$RUNNER_TEMP/catalog-handoff/candidate" \
-            --base-url https://raw.githubusercontent.com/jbjardine/reviewd-cloudron/main \
-            --mirror-legacy "$RUNNER_TEMP/catalog-handoff/legacy-after.json" \
-            --legacy-base-url https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main \
-            --state "$PUBLISH_STATE"
+          base=https://raw.githubusercontent.com/jbjardine/reviewd-cloudron/main
+          if [ "$PUBLISH_STATE" = published ] && ! jq -e --arg version "$VERSION" '.versions | has($version)' CloudronVersions.json; then
+            python3 scripts/catalog.py CloudronVersions.json "$bundle" --base-url "$base" --state testing
+          fi
+          python3 scripts/catalog.py CloudronVersions.json "$bundle" --base-url "$base" --state "$PUBLISH_STATE"
           git add -- CloudronVersions.json "icons/$VERSION.png"
-      - name: Publish only the main catalog and fixed artwork
+      - name: Publish the community catalog and GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
           PUBLISH_STATE: ${{ needs.prepare.outputs.state }}
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
-          if git diff --cached --quiet; then exit 0; fi
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-            commit -m "Publish Reviewd $VERSION as $PUBLISH_STATE"
-          gh auth setup-git --hostname github.com
-          git push origin HEAD:main
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Publish Reviewd $VERSION as $PUBLISH_STATE"
+            gh auth setup-git --hostname github.com
+            git push origin HEAD:main
+          fi
+          if [ "$PUBLISH_STATE" = published ]; then
+            gh release edit "$TAG" --prerelease=false --latest --title "Reviewd $VERSION"
+          fi

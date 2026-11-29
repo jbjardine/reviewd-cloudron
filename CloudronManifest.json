@@ -4,7 +4,7 @@
   "description": "Review GitLab merge requests with Reviewd and OpenAI Codex on Cloudron.",
   "tagline": "AI-assisted GitLab merge request reviews",
   "manifestVersion": 2,
-  "version": "0.8.0-22",
+  "version": "0.8.0-23",
   "upstreamVersion": "0.8.0",
   "website": "https://github.com/simion/reviewd",
   "contactEmail": "jbjardine@users.noreply.github.com",
@@ -16,7 +16,7 @@
   "healthCheckPath": "/health",
   "configurePath": "/",
   "tags": ["git"],
-  "changelog": "Align the OpenAI API key and GitLab instance dialogs with the Carbone design and improve mobile focus.",
+  "changelog": "Install Reviewd as a Cloudron community app from its version catalog, with a public image and native updates.",
   "backupCommand": "true",
   "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
   "addons": {

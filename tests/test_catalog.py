@@ -40,6 +40,21 @@ def versioned_catalog(base=LEGACY, state="published", version="0.8.0-23"):
 
 
 class CatalogPromotionTests(unittest.TestCase):
+    def test_public_registry_candidate_preserves_the_exact_digest(self):
+        manifest, receipt = candidate()
+        receipt["image"] = receipt["image"].replace("reviewd-cloudron@", "reviewd-cloudron-public@")
+        catalog = empty()
+
+        add_candidate(catalog, manifest, receipt, MAIN, "testing", NOW)
+        add_candidate(catalog, manifest, receipt, MAIN, "published", LATER)
+        entry = catalog["versions"][receipt["version"]]
+        self.assertEqual(receipt["image"], entry["manifest"]["dockerImage"])
+        self.assertEqual(MAIN + "/icons/0.8.0-23.png", entry["manifest"]["iconUrl"])
+
+        other = {**receipt, "image": receipt["image"].replace("-public@", "-untrusted@")}
+        with self.assertRaisesRegex(ValueError, "do not match"):
+            add_candidate(empty(), manifest, other, MAIN, "testing", NOW)
+
     def test_testing_then_published_is_idempotent(self):
         catalog = empty()
         manifest, receipt = candidate()

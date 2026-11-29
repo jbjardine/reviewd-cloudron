@@ -2,8 +2,11 @@
 
 ## Unreleased
 
-- Prepare the Cloudron catalog and versioned icons in the source repository, with parallel publication to the existing catalog during migration.
-- Explain installation and the first review in the README, and clarify the Cloudron app description.
+## 0.8.0-23
+
+- Install Reviewd from Cloudron's community app dialog using the public version catalog and image. The catalog also delivers new releases to Cloudron.
+- Publish the verified manifest, icon, image digest, and validation evidence as GitHub release assets.
+- Include the packaging license and upstream notices in the source bundle and image.
 
 ## 0.8.0-22
 
