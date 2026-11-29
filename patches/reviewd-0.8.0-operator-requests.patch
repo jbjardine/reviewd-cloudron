@@ -1,0 +1,69 @@
+--- a/src/reviewd/daemon.py
++++ b/src/reviewd/daemon.py
+@@ -401,11 +401,14 @@
+     review_existing: bool,
+     contextual_reviewer=None,
+     operator_publish=None,
++    operator_scan=None,
+ ) -> bool:
+     """Synchronize one repo and attempt at most one review."""
+     provider = get_provider(global_config, repo_config)
+     slug = repo_config.slug
+     opened = provider.list_open_prs(slug)
++    if operator_scan is not None:
++        operator_scan(slug)
+     eligible = [pr for pr in opened if pr.source_commit and not _should_skip(pr, global_config)]
+     if slug not in seen and not review_existing:
+         # Wait for a complete first listing. An unavailable revision is baselined
+@@ -450,7 +453,7 @@
+
+ def _run_operator_polls(
+     global_config: GlobalConfig, state_db: StateDB, *, review_existing: bool,
+-    contextual_reviewer=None, operator_publish=None,
++    contextual_reviewer=None, operator_publish=None, operator_request=None, operator_scan=None,
+ ):
+     seen: dict[str, dict[int, GitlabRevision | None]] = {}
+     repos = deque(global_config.repos)
+@@ -462,12 +465,23 @@
+                 if _poll_operator_repo(
+                     repo, global_config, state_db, seen, review_existing=review_existing,
+                     contextual_reviewer=contextual_reviewer, operator_publish=operator_publish,
++                    operator_scan=operator_scan,
+                 ):
+                     break
+-            except Exception:
++            except Exception as error:
++                if operator_scan is not None:
++                    operator_scan(repo.slug, error)
+                 logger.warning('Operator GitLab collection deferred for repo %s', repo.name)
+         repos.rotate(-1)
+-        _shutdown_event.wait(global_config.poll_interval_seconds)
++        interval = global_config.poll_interval_seconds
++        if operator_request is None:
++            _shutdown_event.wait(interval)
++            continue
++        deadline = time.monotonic() + interval
++        while (remaining := deadline - time.monotonic()) > 0:
++            if _shutdown_event.wait(min(2, remaining)):
++                return
++            operator_request(state_db)
+
+
+ def run_poll_loop(
+@@ -478,6 +492,8 @@
+     *,
+     contextual_reviewer=None,
+     operator_publish=None,
++    operator_request=None,
++    operator_scan=None,
+ ):
+     if global_config.operator_only:
+         if not dry_run and operator_publish is None:
+@@ -548,6 +564,7 @@
+             _run_operator_polls(
+                 global_config, state_db, review_existing=review_existing,
+                 contextual_reviewer=contextual_reviewer, operator_publish=None if dry_run else operator_publish,
++                operator_request=operator_request, operator_scan=operator_scan,
+             )
+             return
+         while not _shutdown_event.is_set():

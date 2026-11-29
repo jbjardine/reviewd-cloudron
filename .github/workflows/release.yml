@@ -1,0 +1,108 @@
+name: Publish validated Reviewd candidate
+
+on:
+  push:
+    branches: [main]
+    paths: [CloudronManifest.json]
+  workflow_dispatch:
+
+concurrency:
+  group: reviewd-ghcr-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    if: >-
+      github.repository == 'jbjardine/reviewd-cloudron' &&
+      (github.event.repository.private || vars.REVIEWD_PUBLIC_RELEASE == 'enabled') &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'push' && vars.REVIEWD_AUTORELEASE == 'enabled'))
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      packages: write
+    env:
+      IMAGE: ghcr.io/jbjardine/reviewd-cloudron
+      IMAGE_ID: ${{ needs.candidate.outputs.image_id }}
+      IMAGE_SHA256: ${{ needs.candidate.outputs.image_sha256 }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            CloudronManifest.json
+            CHANGELOG.md
+            icon.png
+          sparse-checkout-cone-mode: false
+      - name: Check whether this candidate is already published
+        id: candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(jq -er '.version' CloudronManifest.json)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          tag="candidate-v${version}-${GITHUB_SHA:0:12}"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "$tag" --json tagName >/dev/null 2>&1; then
+            gh release download "$tag" --pattern receipt.json --dir "$RUNNER_TEMP"
+            jq -e --arg sha "$GITHUB_SHA" --arg version "$version" \
+              '.source == $sha and .version == $version' "$RUNNER_TEMP/receipt.json"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        if: steps.candidate.outputs.published != 'true'
+        with:
+          artifact-ids: ${{ needs.candidate.outputs.image_artifact }},${{ needs.candidate.outputs.evidence_artifact }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/reviewd-release
+      - name: Verify the tested archive and push it by digest
+        if: steps.candidate.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.candidate.outputs.tag }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: |
+          release="$RUNNER_TEMP/reviewd-release"
+          [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ && "$IMAGE_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          printf '%s  %s\n' "$IMAGE_SHA256" "$release/image.tar" | sha256sum --strict --check
+          docker load -i "$release/image.tar"
+          test "$(docker image inspect --format '{{.Id}}' reviewd-cloudron:ci)" = "$IMAGE_ID"
+          test -s "$release/sbom.cdx.json" && test -s "$release/vulnerabilities.json"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          target="$IMAGE:$TAG-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          docker tag "$IMAGE_ID" "$target"
+          docker push "$target"
+          digest=$(docker buildx imagetools inspect "$target" --format '{{json .Manifest}}' | jq -er '.digest')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          config=$(docker buildx imagetools inspect "$IMAGE@$digest" --raw | jq -er '.config.digest')
+          test "$config" = "$IMAGE_ID"
+          jq -n --arg version "$VERSION" --arg image "$IMAGE@$digest" \
+            --arg config "$IMAGE_ID" --arg source "$GITHUB_SHA" --arg archive "$IMAGE_SHA256" \
+            --arg run "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            '{version:$version,image:$image,config:$config,source:$source,archive_sha256:$archive,validation:$run}' \
+            > "$release/receipt.json"
+          cp CloudronManifest.json icon.png "$release/"
+          cd "$release"
+          sha256sum CloudronManifest.json icon.png receipt.json sbom.cdx.json vulnerabilities.json > SHA256SUMS
+      - name: Record the private candidate and validation evidence
+        if: steps.candidate.outputs.published != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.candidate.outputs.tag }}
+          VERSION: ${{ steps.candidate.outputs.version }}
+        run: |
+          release="$RUNNER_TEMP/reviewd-release"
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease \
+            --title "Reviewd $VERSION candidate" --notes-file CHANGELOG.md \
+            "$release/CloudronManifest.json" "$release/icon.png" "$release/receipt.json" \
+            "$release/sbom.cdx.json" "$release/vulnerabilities.json" "$release/SHA256SUMS"

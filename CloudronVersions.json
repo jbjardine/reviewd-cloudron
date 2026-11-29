@@ -1,0 +1,446 @@
+{
+  "stable": true,
+  "versions": {
+    "0.8.0-13": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-13",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Add the Cloudron operator console and persistent GitLab polling.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/health$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-13.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-13.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:bc6afa2a93398fb950d28cfe66e7cbad67217d6cb1e408db6285f6faa66d1bc4"
+      },
+      "publishState": "testing",
+      "ts": "Fri, 27 Nov 2026 23:52:08 GMT",
+      "creationDate": "Fri, 27 Nov 2026 23:52:08 GMT"
+    },
+    "0.8.0-15": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-15",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Add review activity, simplify onboarding and allow polling all enrolled GitLab projects.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/health$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-15.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-15.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:c75c2150ca952486fa1251a2f7bb779f8d5bcbfa95e95b4bfed46fe452dd6425"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 00:11:09 GMT",
+      "creationDate": "Sat, 28 Nov 2026 00:10:48 GMT"
+    },
+    "0.8.0-16": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-16",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Support one shared GitLab bot token and repair Codex state after restores.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/health$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-16.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-16.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:c0ebdedf9454843fe2def94c4b2341ac8deb40410247353e8bf584358b1f2ca1"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 00:41:16 GMT",
+      "creationDate": "Sat, 28 Nov 2026 00:40:54 GMT"
+    },
+    "0.8.0-17": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-17",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "List GitLab projects available to the shared token and enroll the selected projects.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/health$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-17.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-17.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:5601d7c379ce9e8b013cd197646a3d1e0439f79d3799b06b7eec1df8a214c24e"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 01:14:22 GMT",
+      "creationDate": "Sat, 28 Nov 2026 01:14:22 GMT"
+    },
+    "0.8.0-18": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-18",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Request or retry reviews from Reviewd or a GitLab comment, choose watched projects, and track review and token health.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/(health|gitlab/webhook)$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-18.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-18.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:cd5cc41337bdf1c9b212a43d50b0d96676b246e3f98f4fccb5cc04e591168925"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 08:01:37 GMT",
+      "creationDate": "Sat, 28 Nov 2026 08:01:37 GMT"
+    },
+    "0.8.0-19": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-19",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Introduce the Carbone console in French and English, with stable project links, review and recovery controls, and responsive keyboard navigation.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/(health|gitlab/webhook)$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-19.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-19.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:2bbdca052b91bb6bd3bee13158eacf3c3f824a30ef4414cff0fc0b6a37f0462e"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 16:58:55 GMT",
+      "creationDate": "Sat, 28 Nov 2026 16:58:55 GMT"
+    },
+    "0.8.0-20": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-20",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Restore the Carbone interface, add per-project review options, configure GitLab before enrollment and measure Codex token usage. API billing requires an explicitly configured credential and route.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/(health|gitlab/webhook)$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-20.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-20.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:289013c0e4398379ad5dde70e29768a1632a763f7bcfccebb47baa911319f496"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 19:44:37 GMT",
+      "creationDate": "Sat, 28 Nov 2026 19:44:36 GMT"
+    },
+    "0.8.0-21": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-21",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Start and pause monitoring with one project switch. Navigate and change review settings in place while preserving focus and scroll position.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/(health|gitlab/webhook)$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-21.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-21.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:4a57e1a11646e6fc98163dd3651ba62582520befa20de6a2b402b459816155bf"
+      },
+      "publishState": "published",
+      "ts": "Sat, 28 Nov 2026 20:52:43 GMT",
+      "creationDate": "Sat, 28 Nov 2026 20:52:42 GMT"
+    },
+    "0.8.0-22": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Operator-enrolled GitLab merge request reviews with Reviewd and the Codex CLI.",
+        "tagline": "GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-22",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Align the OpenAI API key and GitLab instance dialogs with the Carbone design and improve mobile focus.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/(health|gitlab/webhook)$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-22.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron-catalog/main/icons/0.8.0-22.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron@sha256:14c04b22e0f475dff45157d46ba0e53165234834049d544b1bf189f49d44edf1"
+      },
+      "publishState": "published",
+      "ts": "Sun, 29 Nov 2026 09:15:25 GMT",
+      "creationDate": "Sun, 29 Nov 2026 09:15:25 GMT"
+    }
+  }
+}

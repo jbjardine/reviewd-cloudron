@@ -1,0 +1,35 @@
+--- a/src/reviewd/daemon.py
++++ b/src/reviewd/daemon.py
+@@ -456,6 +456,7 @@
+ def _run_operator_polls(
+     global_config: GlobalConfig, state_db: StateDB, *, review_existing: bool,
+     contextual_reviewer=None, operator_publish=None, operator_request=None, operator_scan=None,
++    operator_selected=None,
+ ):
+     seen: dict[str, dict[int, GitlabRevision | None]] = {}
+     repos = deque(global_config.repos)
+@@ -463,6 +464,8 @@
+         for repo in repos:
+             if _shutdown_event.is_set():
+                 return
++            if operator_selected is not None and not operator_selected(repo.name):
++                continue
+             try:
+                 if _poll_operator_repo(
+                     repo, global_config, state_db, seen, review_existing=review_existing,
+@@ -496,6 +499,7 @@
+     operator_publish=None,
+     operator_request=None,
+     operator_scan=None,
++    operator_selected=None,
+ ):
+     if global_config.operator_only:
+         if not dry_run and operator_publish is None:
+@@ -567,6 +571,7 @@
+                 global_config, state_db, review_existing=review_existing,
+                 contextual_reviewer=contextual_reviewer, operator_publish=None if dry_run else operator_publish,
+                 operator_request=operator_request, operator_scan=operator_scan,
++                operator_selected=operator_selected,
+             )
+             return
+         while not _shutdown_event.is_set():

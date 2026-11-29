@@ -1,0 +1,21 @@
+# Reviewd manages this private file through its Cloudron web settings.
+# Installations start idle. Enroll and enable a repository from the app URL.
+operator_only: true
+auto_approve:
+  enabled: false
+cli: codex
+poll_interval_seconds: 60
+max_concurrent_reviews: 1
+state_db: /app/data/state/state.db
+repos: []
+# To enroll one private repository, replace repos: [] with the example below.
+# Keep the token scoped to the enrolled project and rotate it as the same bot.
+# repos:
+#   - name: fixture
+#     path: /app/data/fixture
+#     provider: gitlab
+#     repo_slug: team/example
+#     gitlab_project_id: 42
+#     gitlab:
+#       url: https://gitlab.example.org
+#       token: replace-through-the-cloudron-terminal

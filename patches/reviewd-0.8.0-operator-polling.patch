@@ -1,0 +1,140 @@
+--- a/src/reviewd/daemon.py
++++ b/src/reviewd/daemon.py
+@@ -9,6 +9,7 @@
+ import termios
+ import threading
+ import time
++from collections import deque
+ from concurrent.futures import Future, ThreadPoolExecutor
+ from datetime import datetime
+ from pathlib import Path
+@@ -170,6 +171,7 @@
+     dry_run: bool = False,
+     force: bool = False,
+     ignore_draft: bool = False,
++    expected_revision: GitlabRevision | None = None,
+ ):
+     if _shutdown_event.is_set():
+         return
+@@ -187,6 +189,9 @@
+     if isinstance(operator_provider, GitlabProvider):
+         revision = _operator_revision(operator_provider, pr)
+         if revision is None:
++            return
++        if expected_revision is not None and revision != expected_revision:
++            logger.info('Deferring MR !%d: revision changed since collection', pr.pr_id)
+             return
+         state_key = revision.state_key
+
+@@ -374,12 +379,86 @@
+                 )
+
+
++def _poll_operator_repo(
++    repo_config: RepoConfig,
++    global_config: GlobalConfig,
++    state_db: StateDB,
++    seen: dict[str, dict[int, GitlabRevision | None]],
++    *,
++    review_existing: bool,
++) -> bool:
++    """Synchronize one repo and attempt at most one dry-run review."""
++    provider = get_provider(global_config, repo_config)
++    slug = repo_config.slug
++    opened = provider.list_open_prs(slug)
++    eligible = [pr for pr in opened if pr.source_commit and not _should_skip(pr, global_config)]
++    if slug not in seen and not review_existing:
++        # Wait for a complete first listing. An unavailable revision is baselined
++        # the first time it becomes readable, rather than becoming a startup job.
++        seen[slug] = {pr.pr_id: _operator_revision(provider, pr) for pr in eligible}
++        return False
++
++    previous = seen.setdefault(slug, {})
++    for closed_iid in previous.keys() - {pr.pr_id for pr in opened}:
++        del previous[closed_iid]
++    project_config = load_project_config(repo_config.path, global_config)
++    for pr in eligible:
++        revision = _operator_revision(provider, pr)
++        if revision is None:
++            continue
++        if pr.pr_id in previous:
++            if previous[pr.pr_id] is None:
++                previous[pr.pr_id] = revision
++                continue
++            if previous[pr.pr_id] == revision:
++                continue
++        if state_db.has_review(slug, pr.pr_id, revision.state_key):
++            continue
++        if project_config.review_cooldown_minutes > 0:
++            minutes = state_db.minutes_since_last_review(slug, pr.pr_id)
++            if minutes is not None and minutes < project_config.review_cooldown_minutes:
++                continue
++        # Bound calls even when the engine fails after sending a model request.
++        # The operator can explicitly retry a failed dry-run.
++        previous[pr.pr_id] = revision
++        try:
++            _process_pr(
++                pr, repo_config, project_config, global_config, state_db,
++                dry_run=True, expected_revision=revision,
++            )
++        except Exception:
++            logger.warning('Operator dry-run failed for repo %s MR !%d', repo_config.name, pr.pr_id)
++        return True
++    return False
++
++
++def _run_operator_polls(global_config: GlobalConfig, state_db: StateDB, *, review_existing: bool):
++    seen: dict[str, dict[int, GitlabRevision | None]] = {}
++    repos = deque(global_config.repos)
++    while not _shutdown_event.is_set():
++        for repo in repos:
++            if _shutdown_event.is_set():
++                return
++            try:
++                if _poll_operator_repo(repo, global_config, state_db, seen, review_existing=review_existing):
++                    break
++            except Exception:
++                logger.warning('Operator GitLab collection deferred for repo %s', repo.name)
++        repos.rotate(-1)
++        _shutdown_event.wait(global_config.poll_interval_seconds)
++
++
+ def run_poll_loop(
+     global_config: GlobalConfig,
+     dry_run: bool = False,
+     review_existing: bool = False,
+     verbose: bool = False,
+ ):
++    if global_config.operator_only:
++        if not dry_run:
++            raise ValueError('Operator polling is gated to dry-run during qualification')
++        if type(global_config.poll_interval_seconds) is not int or global_config.poll_interval_seconds <= 0:
++            raise ValueError('Operator polling requires a positive poll interval')
+     _shutdown_event.clear()
+
+     state_db = StateDB(global_config.state_db)
+@@ -388,13 +467,12 @@
+
+     poll_interval = global_config.poll_interval_seconds
+     total_repos = len(global_config.repos)
+-    max_workers = global_config.max_concurrent_reviews
++    max_workers = 1 if global_config.operator_only else global_config.max_concurrent_reviews
+
+     if not global_config.operator_only:
+         for repo_config in global_config.repos:
+             cleanup_stale_worktrees(repo_config.path)
+-
+-    _boot_summary(global_config, state_db, review_existing, dry_run=dry_run)
++        _boot_summary(global_config, state_db, review_existing, dry_run=dry_run)
+
+     logger.info('Polling every %ds, max %d concurrent reviews (dry_run=%s)', poll_interval, max_workers, dry_run)
+
+@@ -441,5 +519,8 @@
+     signal.signal(signal.SIGTERM, _handle_shutdown)
+
+     try:
++        if global_config.operator_only:
++            _run_operator_polls(global_config, state_db, review_existing=review_existing)
++            return
+         while not _shutdown_event.is_set():
+             now = datetime.now().strftime('%H:%M:%S')

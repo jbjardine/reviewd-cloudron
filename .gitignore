@@ -1,0 +1,15 @@
+# Local credentials/configuration
+.env
+.env.*
+!.env.example
+fastpack-deploy.json
+auth.json
+**/auth.json
+*.pem
+*.key
+config.local.yaml
+data/
+dist/
+__pycache__/
+.venv/
+.pytest_cache/

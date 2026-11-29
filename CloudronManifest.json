@@ -1,0 +1,33 @@
+{
+  "id": "io.github.jbjardine.reviewd-cloudron",
+  "title": "Reviewd",
+  "description": "Review GitLab merge requests with Reviewd and OpenAI Codex on Cloudron.",
+  "tagline": "AI-assisted GitLab merge request reviews",
+  "manifestVersion": 2,
+  "version": "0.8.0-22",
+  "upstreamVersion": "0.8.0",
+  "website": "https://github.com/simion/reviewd",
+  "contactEmail": "jbjardine@users.noreply.github.com",
+  "packagerName": "jbjardine",
+  "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+  "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+  "minBoxVersion": "10.0.0",
+  "httpPort": 8080,
+  "healthCheckPath": "/health",
+  "configurePath": "/",
+  "tags": ["git"],
+  "changelog": "Align the OpenAI API key and GitLab instance dialogs with the Carbone design and improve mobile focus.",
+  "backupCommand": "true",
+  "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+  "addons": {
+    "localstorage": {
+      "sqlite": {
+        "paths": ["/app/data/state/state.db"]
+      }
+    },
+    "proxyAuth": { "path": "!regexp:^/(health|gitlab/webhook)$" },
+    "scim": {}
+  },
+  "capabilities": [],
+  "memoryLimit": 536870912
+}

@@ -1,0 +1,63 @@
+diff --git a/src/reviewd/config.py b/src/reviewd/config.py
+--- a/src/reviewd/config.py
++++ b/src/reviewd/config.py
+@@ -191,6 +191,9 @@ def load_global_config(path: str | Path | None = None) -> GlobalConfig:
+     state_db = str(Path(_resolve_env_vars(state_db)).expanduser())
+
+     global_aa = _parse_auto_approve(data['auto_approve']) if 'auto_approve' in data else None
++    operator_only = data.get('operator_only', False)
++    if type(operator_only) is not bool:
++        raise SystemExit(f'Invalid config in {path}: operator_only must be a boolean')
+
+     return GlobalConfig(
+         repos=repos,
+@@ -211,6 +214,7 @@ def load_global_config(path: str | Path | None = None) -> GlobalConfig:
+         max_concurrent_reviews=data.get('max_concurrent_reviews', 4),
+         review_title=data.get('review_title', "review'd by {cli}"),
+         footer=data.get('footer', GlobalConfig.footer),
++        operator_only=operator_only,
+     )
+
+
+@@ -277,7 +281,7 @@ def _read_project_config_data(repo_path: str | Path) -> dict:
+
+
+ def load_project_config(repo_path: str | Path, global_config: GlobalConfig) -> ProjectConfig:
+-    data = _read_project_config_data(repo_path)
++    data = {} if global_config.operator_only else _read_project_config_data(repo_path)
+
+     # Merge instructions: global + per-project
+     parts = []
+@@ -294,7 +298,11 @@ def load_project_config(repo_path: str | Path, global_config: GlobalConfig) -> Pr
+
+     project_aa = _parse_auto_approve(data['auto_approve']) if 'auto_approve' in data else None
+     legacy = data.get('approve_if_no_critical', False)
+-    auto_approve = _merge_auto_approve(global_config.auto_approve, project_aa, legacy)
++    auto_approve = (
++        AutoApproveConfig()
++        if global_config.operator_only
++        else _merge_auto_approve(global_config.auto_approve, project_aa, legacy)
++    )
+
+     return ProjectConfig(
+         instructions=instructions,
+diff --git a/src/reviewd/models.py b/src/reviewd/models.py
+--- a/src/reviewd/models.py
++++ b/src/reviewd/models.py
+@@ -127,3 +127,4 @@ class GlobalConfig:
+         'Automated review by [reviewd](https://github.com/simion/reviewd){duration}.'
+         ' Findings are AI-generated and may not be accurate.'
+     )
++    operator_only: bool = False
+diff --git a/uv.lock b/uv.lock
+--- a/uv.lock
++++ b/uv.lock
+@@ -410,7 +410,7 @@ wheels = [
+
+ [[package]]
+ name = "reviewd"
+-version = "0.7.1"
++version = "0.8.0"
+ source = { editable = "." }
+ dependencies = [
+     { name = "click" },

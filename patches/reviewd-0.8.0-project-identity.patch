@@ -1,0 +1,183 @@
+--- a/src/reviewd/models.py
++++ b/src/reviewd/models.py
+@@ -113,6 +113,13 @@
+     cli: CLI = CLI.CLAUDE
+     model: str | None = None
+
++    gitlab_project_id: int | None = None
++    gitlab_project_key: str | None = None
++
++    @property
++    def history_key(self) -> str:
++        return self.gitlab_project_key or self.slug
++
+     @property
+     def slug(self) -> str:
+         return self.repo_slug or self.name
+--- a/src/reviewd/config.py
++++ b/src/reviewd/config.py
+@@ -150,6 +150,10 @@
+     if not isinstance(data, dict):
+         raise SystemExit(f'Invalid config in {path}: expected a YAML mapping, got {type(data).__name__}')
+
++    operator_only = data.get('operator_only', False)
++    if type(operator_only) is not bool:
++        raise SystemExit(f'Invalid config in {path}: operator_only must be a boolean')
++
+     global_bb = _parse_bitbucket_tokens(data['bitbucket']) if 'bitbucket' in data else {}
+
+     global_gh = None
+@@ -172,6 +176,14 @@
+         repo_gl = _parse_gitlab_config(repo_data['gitlab']) if 'gitlab' in repo_data else None
+
+         repo_cli = _parse_cli(repo_data['cli'], repo_data['name']) if 'cli' in repo_data else global_cli
++        project_id, identity = None, None
++        credential = repo_gl or global_gl
++        if operator_only and repo_data['provider'] == 'gitlab' and credential:
++            from reviewd.cloudron_projects import enrolled_id, project_key
++
++            project_id = enrolled_id(repo_data)
++            if project_id:
++                identity = project_key(credential.url, project_id)
+         repos.append(
+             RepoConfig(
+                 name=repo_data['name'],
+@@ -183,6 +195,8 @@
+                 gitlab=repo_gl,
+                 cli=repo_cli,
+                 model=repo_data.get('model', data.get('model')),
++                gitlab_project_id=project_id,
++                gitlab_project_key=identity,
+             )
+         )
+
+@@ -191,9 +205,6 @@
+     state_db = str(Path(_resolve_env_vars(state_db)).expanduser())
+
+     global_aa = _parse_auto_approve(data['auto_approve']) if 'auto_approve' in data else None
+-    operator_only = data.get('operator_only', False)
+-    if type(operator_only) is not bool:
+-        raise SystemExit(f'Invalid config in {path}: operator_only must be a boolean')
+
+     return GlobalConfig(
+         repos=repos,
+@@ -348,6 +359,7 @@
+
+ def get_provider(global_config: GlobalConfig, repo_config: RepoConfig) -> GitProvider:
+     if global_config.operator_only:
++        from reviewd.cloudron_projects import gitlab_endpoint
+         from reviewd.providers.gitlab import GitlabProvider
+
+         if repo_config.provider != 'gitlab' or repo_config.cli != CLI.CODEX or not repo_config.repo_slug:
+@@ -356,9 +368,10 @@
+         if credential is None:
+             raise ValueError('Operator-only reviews require a GitLab credential')
+         configured = [global_config.gitlab, *(entry.gitlab for entry in global_config.repos)]
+-        if any(item and item.url.rstrip('/') != credential.url.rstrip('/') for item in configured):
++        base_url = gitlab_endpoint(credential.url)
++        if any(item and gitlab_endpoint(item.url) != base_url for item in configured):
+             raise ValueError('Operator-only reviews require a single GitLab origin')
+-        return GitlabProvider(credential, operator_only=True)
++        return GitlabProvider(credential, operator_only=True, project_id=repo_config.gitlab_project_id)
+
+     if repo_config.provider == 'github':
+         from reviewd.providers.github import GithubProvider
+--- a/src/reviewd/providers/gitlab.py
++++ b/src/reviewd/providers/gitlab.py
+@@ -85,8 +85,9 @@
+
+
+ class GitlabProvider(GitProvider):
+-    def __init__(self, config: GitlabConfig, *, operator_only: bool = False):
++    def __init__(self, config: GitlabConfig, *, operator_only: bool = False, project_id: int | None = None):
+         self.operator_only = operator_only
++        self.project_id = project_id
+         self._review: tuple[str, int, GitlabRevision] | None = None
+         if operator_only:
+             origin = httpx.URL(config.url)
+@@ -131,9 +132,12 @@
+             params = None
+         return results
+
+-    @staticmethod
+-    def _mr_url(repo_slug: str, pr_id: int | None = None) -> str:
+-        url = f'/projects/{quote(repo_slug, safe="")}/merge_requests'
++    def project_url(self, repo_slug: str) -> str:
++        identifier = str(self.project_id) if self.project_id is not None else quote(repo_slug, safe="")
++        return f'/projects/{identifier}'
++
++    def _mr_url(self, repo_slug: str, pr_id: int | None = None) -> str:
++        url = f'{self.project_url(repo_slug)}/merge_requests'
+         return url if pr_id is None else f'{url}/{pr_id}'
+
+     def _pr_from_data(self, repo_slug: str, data: dict) -> PRInfo:
+--- a/src/reviewd/daemon.py
++++ b/src/reviewd/daemon.py
+@@ -190,6 +190,7 @@
+
+     operator_provider = get_provider(global_config, repo_config) if global_config.operator_only else None
+     revision = None
++    history_key = repo_config.history_key if global_config.operator_only else pr.repo_slug
+     state_key = pr.source_commit
+     if isinstance(operator_provider, GitlabProvider):
+         revision = _operator_revision(operator_provider, pr)
+@@ -200,12 +201,12 @@
+             return
+         state_key = revision.state_key
+
+-    if not force and state_db.has_review(pr.repo_slug, pr.pr_id, state_key):
++    if not force and state_db.has_review(history_key, pr.pr_id, state_key):
+         logger.debug('PR #%d@%s already reviewed, skipping', pr.pr_id, pr.source_commit[:8])
+         return
+
+     if not force and project_config.review_cooldown_minutes > 0:
+-        minutes = state_db.minutes_since_last_review(pr.repo_slug, pr.pr_id)
++        minutes = state_db.minutes_since_last_review(history_key, pr.pr_id)
+         if minutes is not None and minutes < project_config.review_cooldown_minutes:
+             remaining = int(project_config.review_cooldown_minutes - minutes)
+             logger.info('PR #%d in cooldown (%dmin remaining), skipping', pr.pr_id, remaining)
+@@ -406,17 +407,18 @@
+     """Synchronize one repo and attempt at most one review."""
+     provider = get_provider(global_config, repo_config)
+     slug = repo_config.slug
++    history_key = repo_config.history_key
+     opened = provider.list_open_prs(slug)
+     if operator_scan is not None:
+-        operator_scan(slug)
++        operator_scan(history_key)
+     eligible = [pr for pr in opened if pr.source_commit and not _should_skip(pr, global_config)]
+-    if slug not in seen and not review_existing:
++    if history_key not in seen and not review_existing:
+         # Wait for a complete first listing. An unavailable revision is baselined
+         # the first time it becomes readable, rather than becoming a startup job.
+-        seen[slug] = {pr.pr_id: _operator_revision(provider, pr) for pr in eligible}
++        seen[history_key] = {pr.pr_id: _operator_revision(provider, pr) for pr in eligible}
+         return False
+
+-    previous = seen.setdefault(slug, {})
++    previous = seen.setdefault(history_key, {})
+     for closed_iid in previous.keys() - {pr.pr_id for pr in opened}:
+         del previous[closed_iid]
+     project_config = load_project_config(repo_config.path, global_config)
+@@ -430,10 +432,10 @@
+                 continue
+             if previous[pr.pr_id] == revision:
+                 continue
+-        if state_db.has_review(slug, pr.pr_id, revision.state_key):
++        if state_db.has_review(history_key, pr.pr_id, revision.state_key):
+             continue
+         if project_config.review_cooldown_minutes > 0:
+-            minutes = state_db.minutes_since_last_review(slug, pr.pr_id)
++            minutes = state_db.minutes_since_last_review(history_key, pr.pr_id)
+             if minutes is not None and minutes < project_config.review_cooldown_minutes:
+                 continue
+         # Bound calls even when the engine fails after sending a model request.
+@@ -470,7 +472,7 @@
+                     break
+             except Exception as error:
+                 if operator_scan is not None:
+-                    operator_scan(repo.slug, error)
++                    operator_scan(repo.history_key, error)
+                 logger.warning('Operator GitLab collection deferred for repo %s', repo.name)
+         repos.rotate(-1)
+         interval = global_config.poll_interval_seconds

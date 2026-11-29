@@ -1,0 +1,127 @@
+name: Qualify Reviewd and Codex upstream releases
+
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reviewd-upstream-candidate
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.repository == 'jbjardine/reviewd-cloudron' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      artifact: ${{ steps.freeze.outputs.artifact-id }}
+      sha256: ${{ steps.prepare.outputs.sha256 }}
+      branch: ${{ steps.prepare.outputs.branch }}
+      codex: ${{ steps.prepare.outputs.codex }}
+      package: ${{ steps.prepare.outputs.package }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+        with:
+          persist-credentials: false
+      - name: Prepare and freeze new official Codex pins
+        id: prepare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          patch="$RUNNER_TEMP/codex-candidate/codex.patch"
+          python3 scripts/prepare_codex_update.py "$patch" >> "$GITHUB_STEP_SUMMARY"
+          if [ ! -s "$patch" ]; then exit 0; fi
+          codex=$(sed -n 's/^CODEX_VERSION=//p' cloudron/install-codex.sh)
+          package=$(jq -er '.version' CloudronManifest.json)
+          [[ "$codex" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$package" =~ ^[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          branch="automation/codex-$codex-${GITHUB_SHA:0:12}"
+          existing=$(gh pr list --state open --head "$branch" --json url --jq '.[0].url // empty')
+          if [ -n "$existing" ]; then
+            printf '\nValidated candidate is already open: %s\n' "$existing" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "branch=$branch"
+            echo "codex=$codex"
+            echo "package=$package"
+            echo "sha256=$(sha256sum "$patch" | cut -d ' ' -f 1)"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        id: freeze
+        if: steps.prepare.outputs.branch != ''
+        with:
+          name: codex-candidate-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/codex-candidate/codex.patch
+          if-no-files-found: error
+          retention-days: 14
+
+  validate:
+    needs: prepare
+    if: needs.prepare.outputs.artifact != ''
+    uses: ./.github/workflows/ci.yml
+    with:
+      codex_candidate_artifact: ${{ needs.prepare.outputs.artifact }}
+      codex_candidate_sha256: ${{ needs.prepare.outputs.sha256 }}
+
+  propose:
+    needs: [prepare, validate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5.0.1
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          path: ${{ runner.temp }}/codex-candidate
+      - name: Apply the tested pins and open the candidate PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA256: ${{ needs.prepare.outputs.sha256 }}
+          BRANCH: ${{ needs.prepare.outputs.branch }}
+          CODEX: ${{ needs.prepare.outputs.codex }}
+          PACKAGE: ${{ needs.prepare.outputs.package }}
+          IMAGE_ID: ${{ needs.validate.outputs.image_id }}
+          IMAGE_ARCHIVE_SHA256: ${{ needs.validate.outputs.image_sha256 }}
+        run: |
+          [[ "$BRANCH" =~ ^automation/codex-[0-9]+\.[0-9]+\.[0-9]+-[0-9a-f]{12}$ ]]
+          sh scripts/apply_codex_candidate.sh "$RUNNER_TEMP/codex-candidate/codex.patch" "$SHA256"
+          main=$(git ls-remote --heads origin refs/heads/main | cut -f 1)
+          if [ "$main" != "$GITHUB_SHA" ]; then
+            echo 'Main changed during validation. The next run will prepare a new candidate.'
+            exit 0
+          fi
+          existing=$(git ls-remote --heads origin "refs/heads/$BRANCH")
+          if [ -n "$existing" ]; then
+            git fetch --no-tags origin "refs/heads/$BRANCH"
+            test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+            git diff --quiet FETCH_HEAD --
+          else
+            git add -- cloudron/install-codex.sh CloudronManifest.json CHANGELOG.md
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "build(codex): Update the pinned CLI to $CODEX"
+            git push origin "HEAD:refs/heads/$BRANCH"
+          fi
+          existing_pr=$(gh pr list --state open --head "$BRANCH" --json url --jq '.[0].url // empty')
+          if [ -n "$existing_pr" ]; then exit 0; fi
+          cat > "$RUNNER_TEMP/codex-pr.md" <<EOF
+          Update the pinned Codex CLI to $CODEX and package version to $PACKAGE. Both Linux archive checksums come from the official GitHub release. The model catalog is hashed at the peeled tag commit.
+
+          The scheduled workflow ran the complete candidate CI before opening this PR, including the actual CLI OAuth fixture, GitLab recovery and the vulnerability gate.
+
+          - Validation: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID
+          - Image configuration: \`$IMAGE_ID\`
+          - Image archive SHA-256: \`$IMAGE_ARCHIVE_SHA256\`
+          - Tested source patch SHA-256: \`$SHA256\`
+          EOF
+          gh pr create --base main --head "$BRANCH" \
+            --title "Update Codex CLI to $CODEX" --body-file "$RUNNER_TEMP/codex-pr.md"
