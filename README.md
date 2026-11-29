@@ -6,7 +6,7 @@ Reviewd for Cloudron brings AI-assisted code review to self-managed GitLab. It p
 
 ## Install from Cloudron
 
-1. In the Cloudron dashboard, open **Add custom app** and choose **Community app**.
+1. In the Cloudron dashboard, open **App Store → Add custom app → Community app**.
 2. Paste the Reviewd catalog URL and continue to the installation dialog.
 
    ```text
