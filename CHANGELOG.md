@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.8.0-24
+
+- Update the Debian runtime zlib package to address CVE-2026-85091.
+
 ## 0.8.0-23
 
 - Install Reviewd from Cloudron's community app dialog using the public version catalog and image. The catalog also delivers new releases to Cloudron.
