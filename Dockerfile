@@ -13,8 +13,10 @@ WORKDIR /app/code
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends sqlite3=3.40.1-2+deb12u2 \
         libzstd1=1.5.4+dfsg2-5+deb12u1 \
+        zlib1g \
         libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
         libpam-runtime=1.5.2-6+deb12u3 libpam0g=1.5.2-6+deb12u3 \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' zlib1g)" ge '1:1.2.13.dfsg-1+deb12u1' \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 reviewd \
     && useradd --uid 10001 --gid reviewd --no-create-home --home-dir /app/data --shell /usr/sbin/nologin reviewd \
