@@ -4,7 +4,7 @@
   "description": "Review GitLab merge requests with Reviewd and OpenAI Codex on Cloudron.",
   "tagline": "AI-assisted GitLab merge request reviews",
   "manifestVersion": 2,
-  "version": "0.8.0-24",
+  "version": "0.8.0-25",
   "upstreamVersion": "0.8.0",
   "website": "https://github.com/simion/reviewd",
   "contactEmail": "jbjardine@users.noreply.github.com",
@@ -16,7 +16,7 @@
   "healthCheckPath": "/health",
   "configurePath": "/",
   "tags": ["git"],
-  "changelog": "Update the Debian runtime zlib package to address CVE-2026-85091.",
+  "changelog": "Update Debian runtime util-linux, glibc and shadow packages to address CVE-2026-53613, CVE-2026-136270 and CVE-2026-150246.",
   "backupCommand": "true",
   "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
   "addons": {
