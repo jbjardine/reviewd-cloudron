@@ -539,6 +539,55 @@
       "publishState": "published",
       "ts": "Wed, 09 Dec 2026 07:29:42 GMT",
       "creationDate": "Wed, 09 Dec 2026 07:29:42 GMT"
+    },
+    "0.8.0-25": {
+      "manifest": {
+        "id": "io.github.jbjardine.reviewd-cloudron",
+        "title": "Reviewd",
+        "description": "Review GitLab merge requests with Reviewd and OpenAI Codex on Cloudron.",
+        "tagline": "AI-assisted GitLab merge request reviews",
+        "manifestVersion": 2,
+        "version": "0.8.0-25",
+        "upstreamVersion": "0.8.0",
+        "website": "https://github.com/simion/reviewd",
+        "contactEmail": "jbjardine@users.noreply.github.com",
+        "packagerName": "jbjardine",
+        "packagerUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "packageUrl": "https://github.com/jbjardine/reviewd-cloudron",
+        "minBoxVersion": "10.0.0",
+        "httpPort": 8080,
+        "healthCheckPath": "/health",
+        "configurePath": "/",
+        "tags": [
+          "git"
+        ],
+        "changelog": "Update Debian runtime util-linux, glibc and shadow packages to address CVE-2026-53613, CVE-2026-136270 and CVE-2026-150246.",
+        "backupCommand": "true",
+        "restoreCommand": "rm -f -- /app/data/poll-repository && touch /app/data/restore-needs-check",
+        "addons": {
+          "localstorage": {
+            "sqlite": {
+              "paths": [
+                "/app/data/state/state.db"
+              ]
+            }
+          },
+          "proxyAuth": {
+            "path": "!regexp:^/(health|gitlab/webhook)$"
+          },
+          "scim": {}
+        },
+        "capabilities": [],
+        "memoryLimit": 536870912,
+        "iconUrl": "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron/main/icons/0.8.0-25.png",
+        "mediaLinks": [
+          "https://raw.githubusercontent.com/jbjardine/reviewd-cloudron/main/icons/0.8.0-25.png"
+        ],
+        "dockerImage": "ghcr.io/jbjardine/reviewd-cloudron-public@sha256:bd5669f2ee0fc976b02d85f4d79ab64866e1edea85d378dbaa92d27ad844a3fb"
+      },
+      "publishState": "published",
+      "ts": "Mon, 28 Dec 2026 16:42:36 GMT",
+      "creationDate": "Mon, 28 Dec 2026 16:42:36 GMT"
     }
   }
 }
