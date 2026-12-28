@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.8.0-25
+
+- Update the Debian runtime util-linux, glibc and shadow packages to their security-fixed Bookworm builds (CVE-2026-53613, CVE-2026-136270, CVE-2026-150246). Enforce minimum fixed versions at build time and retain the existing HIGH/CRITICAL vulnerability gate.
+
 ## 0.8.0-24
 
 - Update the Debian runtime zlib package to address CVE-2026-85091.

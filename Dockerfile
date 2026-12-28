@@ -10,13 +10,27 @@ RUN /bin/sh /tmp/build-reviewd.sh && /bin/sh /tmp/install-codex.sh
 
 FROM docker.io/library/python:3.13-slim-bookworm@sha256:f0fa218d5b06f9b9235024fa061cde2cb141f726de52134471053d2d9b5324a3
 WORKDIR /app/code
+# Upgrade affected runtime packages and enforce the Debian security-fixed floors
+# (CVE-2026-53613, CVE-2026-136270, CVE-2026-150246), before creating users.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends sqlite3=3.40.1-2+deb12u2 \
         libzstd1=1.5.4+dfsg2-5+deb12u1 \
         zlib1g \
+        bsdutils libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra \
+        libc-bin libc6 login passwd \
         libpam-modules=1.5.2-6+deb12u3 libpam-modules-bin=1.5.2-6+deb12u3 \
         libpam-runtime=1.5.2-6+deb12u3 libpam0g=1.5.2-6+deb12u3 \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' zlib1g)" ge '1:1.2.13.dfsg-1+deb12u1' \
+    && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' bsdutils)" ge '1:2.38.1-5+deb12u4' \
+    && for package in libblkid1 libmount1 libsmartcols1 libuuid1 mount util-linux util-linux-extra; do \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge '2.38.1-5+deb12u4' || exit 1; \
+    done \
+    && for package in libc-bin libc6; do \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge '2.36-9+deb12u15' || exit 1; \
+    done \
+    && for package in login passwd; do \
+        dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$package")" ge '1:4.13.1+dfsg1-0+deb12u1' || exit 1; \
+    done \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 reviewd \
     && useradd --uid 10001 --gid reviewd --no-create-home --home-dir /app/data --shell /usr/sbin/nologin reviewd \
